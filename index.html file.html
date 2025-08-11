@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Presentación interactiva — Juego didáctico</title>
+  <style>
+    :root{
+      --bg:#071024; --muted:#98a0b3; --accent:#ff4d6d;
+    }
+    html,body{height:100%;margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,Arial;background:linear-gradient(#051022,#071428);}
+    .stage{position:relative;width:100vw;height:100vh;overflow:hidden;display:flex;align-items:center;justify-content:center}
+    .camera{position:relative;width:100%;height:100%;transform-origin:50% 50%;will-change:transform}
+    .slide{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:18px}
+    .slide.hidden{visibility:hidden;opacity:0;pointer-events:none}
+    /* orientation overlay (for phones) */
+    .rotate-note{position:fixed;inset:0;background:rgba(3,6,12,0.9);z-index:9999;display:none;align-items:center;justify-content:center;color:#fff;text-align:center;padding:20px}
+    @media (orientation:portrait){
+      .rotate-note{display:flex}
+    }
+
+    /* Card styling */
+    .card{
+      width:min(880px,95%);max-width:960px;background:linear-gradient(180deg,rgba(255,255,255,0.03),rgba(255,255,255,0.02));
+      border-radius:18px;padding:30px;color:#fff;box-shadow:0 18px 45px rgba(0,0,0,0.6);
+      position:relative
+    }
+    .card h1{margin:0 0 12px;font-size:26px}
+    .card p{color:var(--muted);line-height:1.45}
+
+    .btn{display:inline-flex;align-items:center;gap:10px;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,0.06);cursor:pointer}
+    .hint{position:absolute;left:18px;bottom:18px;color:var(--muted);font-size:13px}
+
+    /* heart style */
+    .heart-big{width:110px;height:110px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+    .heart-big svg{width:100%;height:100%}
+
+    /* grid of images (slide4) */
+    .grid{width:100%;max-width:1100px;display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+    .grid img{width:100%;height:160px;object-fit:cover;border-radius:12px;cursor:pointer;box-shadow:0 8px 18px rgba(0,0,0,0.5)}
+    @media (max-width:800px){ .grid img{height:120px} .grid{grid-template-columns:repeat(2,1fr)} }
+
+    /* content slides */
+    .content{width:min(920px,96%);background:rgba(255,255,255,0.02);border-radius:12px;padding:20px;color:#fff}
+    .top-left-arrow{position:absolute;left:18px;top:18px;width:46px;height:46px;border-radius:10px;background:rgba(255,255,255,0.04);display:flex;align-items:center;justify-content:center;cursor:pointer}
+    .right-middle{position:absolute;right:18px;top:50%;transform:translateY(-50%);width:56px;height:56px;border-radius:999px;background:rgba(255,255,255,0.04);display:flex;align-items:center;justify-content:center;cursor:pointer}
+    .accept-btn{display:inline-block;padding:12px 18px;border-radius:12px;background:var(--accent);color:#fff;cursor:pointer;margin-top:12px}
+    .photos-row{display:flex;gap:10px;flex-wrap:wrap}
+    .photos-row img{width:150px;height:110px;object-fit:cover;border-radius:10px}
+
+    /* small helpers */
+    .small-muted{color:var(--muted);font-size:13px}
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <div id="camera" class="camera">
+
+      <!-- SLIDE 0: ROTATE / INTRO -->
+      <section id="slide0" class="slide">
+        <div class="card" style="text-align:center">
+          <h1>Abre en horizontal</h1>
+          <p class="small-muted">gira el teléfono.</p>
+          <div style="height:18px"></div>
+          <div class="btn" id="goToCardBtn">Continuar →</div>
+        </div>
+      </section>
+
+      <!-- SLIDE 1: CARTA - portada -->
+      <section id="slide1" class="slide hidden">
+        <div class="card" id="cardFront">
+          <h1>Para ti</h1>
+          <p class="small-muted">holaa, abre la carta.</p>
+          <div style="height:12px"></div>
+          <div class="btn" id="openCardBtn">Abrir</div>
+          <div class="hint">Pista: sigue pasando</div>
+        </div>
+      </section>
+
+      <!-- SLIDE 2: CARTA - pagina intermedia -->
+      <section id="slide2" class="slide hidden">
+        <div class="card">
+          <h1>Un poco más...</h1>
+          <p><!-- Usa aquí tu texto extra sacado del PDF o pon más cariño --></p>
+          <div style="height:10px"></div>
+          <div class="btn" id="nextCardBtn">Siguiente</div>
+        </div>
+      </section>
+
+      <!-- SLIDE 3: CARTA - pagina con pista (presiona el corazón) -->
+      <section id="slide3" class="slide hidden">
+        <div class="card" style="display:flex;gap:20px;align-items:center;">
+          <div style="flex:1">
+            <h1>Pista</h1>
+            <p class="small-muted">Presiona el corazón...</p>
+            <div style="height:14px"></div>
+            <div class="small-muted">Si no interactúas, volverás automáticamente a la portada en 2.3 segundos.</div>
+          </div>
+          <div style="width:160px;display:flex;flex-direction:column;align-items:center;gap:10px">
+            <div id="hintHeart" class="heart-big" title="Presiona el corazón">
+              <!-- Heart SVG -->
+              <svg viewBox="0 0 24 24"><path fill="#ff6b8b" d="M12 21s-7.5-4.35-9.5-7.35C-0.5 9.85 4.2 4 8.5 6.3c2 1.1 3.5 3.2 3.5 3.2s1.5-2.1 3.5-3.2C19.8 4 24.5 9.85 21.5 13.65 19.5 16.65 12 21 12 21z"/></svg>
+            </div>
+            <div class="small-muted">Toca aquí</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SLIDE 5 (hint transient) - aparece justo después de la animación de abrir carta, y vuelve a slide4 -->
+      <section id="slide5" class="slide hidden" aria-hidden>
+        <div class="card" style="text-align:center">
+          <h1>Pista</h1>
+          <p class="small-muted">Haz click en cualquier imagen</p>
+        </div>
+      </section>
+
+      <!-- SLIDE 4: PANTALLA PRINCIPAL (grid de 6 imagenes) -->
+      <section id="slide4" class="slide hidden">
+        <div style="width:100%;max-width:1100px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+            <h2 style="margin:0;color:#fff">Recuerdos</h2>
+            <div class="small-muted">Cada foto abre una diapositiva</div>
+          </div>
+          <div class="grid" id="mainGrid">
+            <img src="assets/images/mont1.jpeg" data-target="slide6" alt="1">
+            <img src="assets/images/mont2.jpeg" data-target="slide7" alt="2">
+            <img src="assets/images/mont3.jpeg" data-target="slide8" alt="3">
+            <img src="assets/images/mont4.jpeg" data-target="slide9" alt="4">
+            <img src="assets/images/mont5.jpeg" data-target="slide10" alt="5">
+            <img src="assets/images/mont6.jpeg" data-target="slide11" alt="6">
+          </div>
+        </div>
+      </section>
+
+      <!-- SLIDES 6..11: contenido por imagen, cada una con flecha arriba a la izq -->
+      <section id="slide6" class="slide hidden">
+        <div class="content">
+          <div class="top-left-arrow" data-back="slide4" title="Regresar">
+            ←
+          </div>
+          <h2>Imagen 1</h2>
+          <p class="small-muted">En ésta epoca yo ya sentia algo enorme por ti, no era solo amistad, era algo que crecía en silencio, cada palabra, cada gesto tuyo me llegaba profundo a mi coazoncito. Mientras tu q solo me veías como un amigo, para mí eras la razón por la que mis días tenían sentido en especial para ir a la escuela y mis noches se llenaban de pensamientos sobre tu y yo porque lo que sentia no era pequeño, era real, fuerte y debil a la vez
+            y bnoo ahora quiero que quede claro que no quiero que esto termine, pero tampoco puedo seguir fingendo que todo esta bien. Estoy aquí, dispuesto a seguir, pero necesito que entiendas cuanto importabas.</p>
+        </div>
+      </section>
+
+      <section id="slide7" class="slide hidden">
+        <div class="content">
+          <div class="top-left-arrow" data-back="slide4" title="Regresar">←</div>
+          <h2>Imagen 2</h2>
+          <p class="small-muted">En ese momento, algo cambió entre nosotros. Empezamos a acercarnos más, a compartir miradas que decían más de lo que nuestras palabras se atrevían a confesar. Sentí algo tan bonito, aunque haya tenido algo de miedo, porque sabía que lo que nacía no era solo amistad, aunque ninguno de los dos quería aceptarlo, sentía que estabas ahí, que me querías cerca, pero a la vez había algo ahi que no dejabas caer y que siento que hasta la fecha no lo haz soltado.
+          Pero bnoo, yo, yo segiré aquí, con el mismo sentimiento, preguntandome si tú también aun lo lleva en tu corazoncito, o si acaso ya lo dejaste ir</p>
+        </div>
+      </section>
+
+      <section id="slide8" class="slide hidden">
+        <div class="content">
+          <div class="top-left-arrow" data-back="slide4" title="Regresar">←</div>
+          <h2>Imagen 3</h2>
+          <p class="small-muted">pues sentía cómo poco a poco te ibas alejando, como si quisieras evitar algooo. El miedo de perderte para siempre me dejaba pensando toda la noche,  yy aunque intentaba sostener lo que teníamos, me hacías sentir con la duda y algo reemplazable, como si mis ganas y mis preguntas no importaran
+            Ahora bien pase lo que pase sigo querienote, aunqe duele no entender que hay detras de esta distancia, y por que algunas cosas, que me duelen, nunca tuiveron respuesta
+          </p>
+        </div>
+      </section>
+
+      <section id="slide9" class="slide hidden">
+        <div class="content">
+          <div class="top-left-arrow" data-back="slide4" title="Regresar">←</div>
+          <h2>Imagen 4</h2>
+          <p class="small-muted">Ese día fue especial, tú y yo, como novios de verdad. Todo parecía encajar perfecto, y aunque después pasó algo que ya sabes, ese momento quedó grabado en mi memoria para siempre. Fue cuando sentí con certeza que te amaba de verdad, más allá de cualquier duda o miedo.
+            Yy pues la herida ya está ahí ósea y con ella vino una inseguridad que creció noo?, sobre cosas que no me contaste y que ahora pesan cada vez más y ósea no te culpo, pero duele no haber tenido esa verdad, y ahora veo cómo a veces eso afecta lo que podríamos haber sido con nuestra relación a distancia y ajam.</p>
+        </div>
+      </section>
+
+      <section id="slide10" class="slide hidden">
+        <div class="content">
+          <div class="top-left-arrow" data-back="slide4" title="Regresar">←</div>
+          <h2>Imagen 5</h2>
+          <p class="small-muted">Ese día, desde la fiesta hasta el momento en que me despedí de ti, sentí algo que pocas veces había sentido yy aunq tu y yo sabíamos que quizá no nos veríamos de nuevo, no se apagó la magia ni el cariño que nos unía. Porque yo quiero un futuro contigo, uno donde podamos superar lo que sea, sin importar las dudas o lo que venga. 
+            Y en serio no no he pensado mandarte a la cola, ni un instante. Quiero estar contigo toda la vida, literalmente toda. Y aunque pasemos por problemas como este, quiero enseñarte cómo se solucionan juntos, cómo se enfrenta "lo difícil" sabes, quiero que sepas que me quedaré a tu lado, pase lo que pase, pero quiero saber si tú tambien lo estarías o no.</p>
+        </div>
+      </section>
+
+      <section id="slide11" class="slide hidden">
+        <div class="content">
+          <div class="top-left-arrow" data-back="slide12" title="Siguiente">←</div>
+          <h2>Imagen 6</h2>
+          <p class="small-muted">Yy bno como ya tú sabes hemos pasado por muchas cosas, peleas, silencios y heridas que duelen tanto que no puedo ni escribir. Sé que lo que viene no será fácil, que lo “feo” está justo frente a nosotros, esperando a probar lo que realmente somos, pero justo por eso estamos aquí tu y yo, por eso nos mandaron a la cola, para que tu y yo escribamos esta historia y seamos de los pocos que superaron esto juntos.
+
+Porque yo sé en lo más profundo, que eres tú, que esta historia, con todo lo bueno y lo malo, está hecha para durar pero solo contigo , y aunque a veces siento el peso de lo que no me dices, aunque a veces parezca que me dejo llevar por la rabia o la duda, eso no cambia lo tanto que te amo y amo estar contigo y el como me tratas.
+
+Sé que no soy perfecto, y quizá he fallado, pero lo que me dijiste, lo que sentí contigo, es tan real que no puedo dejarlo ir así como así. Por eso, te pido que confíes, que te quedes conmigo y me des la oportunidad de demostrar que juntos podemos superar cualquier tormenta.
+
+Butt solo si tú lo permites, podemos recuperarnos y seguir. No te pido que olvides, sino que creas en nosotros, que creas en lo que todavía podemos construir.
+
+Quiero que sepas que no es solo un deseo ni te quiero por eso, es un compromiso profundo, de esos que no se rompen fácil. Que aquí estaré, con la mano extendida, esperando que decidas quedarte, porque yo ya elegí quedarme contigo, para siempre pero solo si es que tú quieres.</p>
+        </div>
+      </section>
+
+      <!-- SLIDE 12: despedida con muchas fotos, sin botones excepto flecha derecha en medio -->
+      <section id="slide12" class="slide hidden">
+        <div class="card" style="width:min(1000px,95%)">
+          <h2>Montaje de fotos</h2>
+          <div class="photos-row" style="margin-top:12px">
+            <img src="assets/images/mont1.jpg" alt="">
+            <img src="assets/images/mont2.jpg" alt="">
+            <img src="assets/images/mont3.jpg" alt="">
+            <img src="assets/images/mont4.jpg" alt="">
+            <img src="assets/images/mont5.jpg" alt="">
+          </div>
+          <div class="right-middle" id="to13" title="Siguiente">→</div>
+        </div>
+      </section>
+
+      <!-- SLIDE13: aceptar -->
+      <section id="slide13" class="slide hidden">
+        <div class="card" style="text-align:center">
+          <h2>¿Aceptar?</h2>
+          <p class="small-muted">Si aceptas, verás la despedida final.</p>
+          <div class="accept-btn" id="acceptBtn">Aceptar</div>
+        </div>
+      </section>
+
+      <!-- SLIDE14: despedida final -> se queda 3s y regresa a la carta principal con animación de cierre -->
+      <section id="slide14" class="slide hidden">
+        <div class="card" style="text-align:center">
+          <h2>Gracias por leer</h2>
+          <p class="small-muted">No olvides cuánto te quiero. En un momento volverás a la carta.</p>
+        </div>
+      </section>
+
+    </div>
+  </div>
+
+  <!-- Orientation overlay (for phones) -->
+  <div class="rotate-note">
+    <div>
+      <h2>Gira tu teléfono</h2>
+      <p class="small-muted">Esta presentación funciona mejor en horizontal. Gira tu iPhone para verla bien.</p>
+    </div>
+  </div>
+
+  <!-- GSAP (animaciones suaves) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+
+  <script>
+    // ---------- variables ----------
+    const camera = document.getElementById('camera');
+    const slides = {};
+    for(let i=0;i<=14;i++){ slides['slide'+i] = document.getElementById('slide'+i); }
+    // helper timers
+    let autoTimer = null;
+    let hintShown = false;
+
+    // ---------- navigation helpers ----------
+    function hideAll(){ Object.values(slides).forEach(s => { if(s) s.classList.add('hidden'); }); }
+    function showSlide(id){
+      // cancel timers
+      if(autoTimer){ clearTimeout(autoTimer); autoTimer = null; }
+      hideAll();
+      const s = slides[id];
+      if(!s) return console.warn('No existe slide', id);
+      s.classList.remove('hidden');
+      // reset camera transform when needed
+      camera.style.transform = camera.style.transform || 'none';
+
+      // run onEnter behaviors:
+      if(id === 'slide3'){ // slide with hint that auto-returns after 2.3s
+        autoTimer = setTimeout(()=>{ showSlide('slide1'); }, 2300);
+      }
+      if(id === 'slide4'){
+        // when arriving to main, show transient hint slide5 for 2.3s then main remains
+        if(!hintShown){
+          showSlide('slide5');
+          hintShown = true;
+          autoTimer = setTimeout(()=>{ showSlide('slide4'); }, 2300);
+        }
+      }
+      if(id === 'slide14'){
+        // after 3s close card animation and return to slide1
+        autoTimer = setTimeout(()=>{ closeCardAndReturn(); }, 3000);
+      }
+    }
+
+    // ---------- simple camera zoom helper ----------
+    function zoomCameraToElement(el, opts = {}){
+      if(!el) return;
+      const r = el.getBoundingClientRect(), c = camera.getBoundingClientRect();
+      const cx = r.left + r.width/2 - c.left;
+      const cy = r.top + r.height/2 - c.top;
+      const scale = Math.min(4, (c.width / (r.width*1.1)));
+      const tx = (c.width/2 - cx);
+      const ty = (c.height/2 - cy);
+      const rot = opts.rotate || (Math.random()*8 - 4);
+      const proxy = {sx:1, tx:0, sy:1, ty:0, r:0};
+      gsap.to(proxy, {sx:scale, sy:scale, tx:tx, ty:ty, r:rot, duration:0.8, ease:'power3.inOut', onUpdate:()=>{
+        camera.style.transform = `translate(${proxy.tx}px, ${proxy.ty}px) scale(${proxy.sx}) rotate(${proxy.r}deg)`;
+      }});
+    }
+
+    // ---------- card open/close animations ----------
+    function openCardAndGoMain(){
+      // small flourish: scale cardFront then zoom out to slide4
+      const card = document.getElementById('cardFront');
+      if(!card){ showSlide('slide4'); return; }
+      gsap.fromTo(card, {scale:1, y:0}, {scale:1.06, y:-12, duration:0.35, yoyo:true, repeat:1, ease:'power1.inOut'});
+      // zoom camera slightly to center card, then show slide5 (hint) or slide4
+      zoomCameraToElement(card, {rotate:-6});
+      setTimeout(()=>{ // after animation, go to transient hint then main
+        showSlide('slide5');
+        autoTimer = setTimeout(()=>{ showSlide('slide4'); }, 900); // hint shorter here
+      }, 750);
+    }
+
+    function closeCardAndReturn(){
+      // close card: tiny rotate, scale down then show slide1
+      gsap.to(camera, {duration:0.7, ease:'power2.inOut', onComplete:()=>{ camera.style.transform = 'none'; showSlide('slide1'); }});
+      // optional little flip:
+      gsap.fromTo(camera, {rotation:4}, {rotation:0, duration:0.7, ease:'power2.inOut'});
+    }
+
+    // ---------- wiring UI events ----------
+    document.getElementById('goToCardBtn').addEventListener('click', ()=> showSlide('slide1'));
+    document.getElementById('openCardBtn').addEventListener('click', ()=> showSlide('slide2'));
+    document.getElementById('nextCardBtn').addEventListener('click', ()=> showSlide('slide3'));
+
+    // hint heart on slide3:
+    document.getElementById('hintHeart').addEventListener('click', (e)=>{
+      if(autoTimer){ clearTimeout(autoTimer); autoTimer=null; }
+      // play small pop on heart
+      gsap.fromTo(e.currentTarget, {scale:0.9},{scale:1.08,duration:0.16,yoyo:true,repeat:1});
+      // open card and go to main flow:
+      openCardAndGoMain();
+    });
+
+    // grid image clicks -> mapped targets
+    document.querySelectorAll('#mainGrid img').forEach(img=>{
+      img.addEventListener('click', (ev)=>{
+        const target = ev.currentTarget.dataset.target;
+        if(target) showSlide(target);
+      });
+    });
+
+    // top-left arrow handler (data-back attr)
+    document.querySelectorAll('.top-left-arrow').forEach(a=>{
+      a.addEventListener('click', (ev)=>{
+        const target = ev.currentTarget.dataset.back;
+        if(target) showSlide(target);
+      });
+    });
+
+    // slide11 has arrow back to slide12 via its data-back
+    // slide12 right-middle -> slide13
+    document.getElementById('to13').addEventListener('click', ()=> showSlide('slide13'));
+    document.getElementById('acceptBtn').addEventListener('click', ()=> showSlide('slide14'));
+
+    // Prevent auto return timer being active while user interacts:
+    ['click','touchstart'].forEach(evName=>{
+      document.addEventListener(evName, ()=>{ if(autoTimer){ clearTimeout(autoTimer); autoTimer=null; } }, {passive:true});
+    });
+
+    // start on slide0
+    showSlide('slide0');
+
+    // Accessibility: ESC to reset to slide0
+    document.addEventListener('keydown', (e)=>{ if(e.key==='Escape') showSlide('slide0'); });
+
+  </script>
+</body>
+</html>
